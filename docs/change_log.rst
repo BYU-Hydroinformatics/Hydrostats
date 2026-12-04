@@ -4,6 +4,12 @@ Release Notes
 This is the list of changes to Hydrostats between each release. For full details, see the commit logs at
 https://github.com/BYU-Hydroinformatics/Hydrostats.
 
+2.0.0
+^^^^^
+
+- Stable release. Includes all changes from 2.0.0rc1, plus build and release workflow fixes:
+  the ``uv_build`` pin was widened and the Python version used in the publish workflow was updated.
+
 2.0.0rc1
 ^^^^^^^^^^
 
