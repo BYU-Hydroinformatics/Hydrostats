@@ -1,3 +1,4 @@
+import warnings
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -208,6 +209,45 @@ def test_crps_hersbach(
     assert np.all(np.isclose(expected_crps, crps_dictionary_test["crps"]))
     assert np.all(np.isclose(expected_mean_crps, crps_dictionary_test["crpsMean1"]))
     assert np.all(np.isclose(expected_mean_crps, crps_dictionary_test["crpsMean2"]))
+
+
+@pytest.mark.parametrize(
+    ("obs", "ens", "expected"),
+    [
+        (0.0, [0.0, 10.0], 2.5),
+        (10.0, [0.0, 10.0], 2.5),
+        (5.0, [5.0, 7.0], 0.5),
+        (5.0, [3.0, 5.0, 7.0], 4.0 / 9.0),
+        (0.0, [0.0, 0.0, 3.0], 1.0 / 3.0),
+        (1.0, [1.0, 1.0], 0.0),
+        (0.0, [1.0, 1.0], 1.0),
+    ],
+)
+def test_crps_hersbach_obs_tied_with_member(obs: float, ens: list[float], expected: float) -> None:
+    """Regression test for GH-66: ties between obs and a member must not drop intervals."""
+    obs_arr = np.array([obs])
+    ens_arr = np.array([ens], dtype=np.float64)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)  # all-zero obs warning
+        hersbach = em.crps_hersbach(obs=obs_arr, fcst_ens=ens_arr)
+        empirical = em.ens_crps(obs=obs_arr, fcst_ens=ens_arr)
+
+    np.testing.assert_allclose(hersbach["crps"], [expected])
+    np.testing.assert_allclose(hersbach["crps"], [empirical["crpsMean"]])
+    np.testing.assert_allclose(hersbach["crpsMean2"], expected)
+
+
+def test_crps_hersbach_matches_ens_crps_with_ties() -> None:
+    rng = np.random.default_rng(66)
+    ens = rng.integers(0, 4, size=(200, 7)).astype(np.float64)
+    obs = rng.integers(0, 4, size=200).astype(np.float64)
+
+    hersbach = em.crps_hersbach(obs=obs, fcst_ens=ens)
+    empirical = em.ens_crps(obs=obs, fcst_ens=ens)
+
+    np.testing.assert_allclose(hersbach["crps"], empirical["crps"])
+    np.testing.assert_allclose(hersbach["crpsMean2"], empirical["crpsMean"])
 
 
 def test_crps_kernel(
