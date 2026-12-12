@@ -998,56 +998,9 @@ def ens_brier(
       Ensemble Forecasts of Weather and Climate. R package version 0.5-2.
       https://CRAN.R-project.org/package=SpecsVerification
     """
-    # User supplied the binary matrices
-    if (
-        obs_bin is not None
-        and fcst_ens_bin is not None
-        and fcst_ens is None
-        and obs is None
-        and threshold is None
-        and ens_threshold is None
-        and obs_threshold is None
-    ):
-        pass
-
-    # User supplied normal matrices with a threshold value to apply to each of them
-    elif (
-        obs_bin is None
-        and fcst_ens_bin is None
-        and fcst_ens is not None
-        and obs is not None
-        and threshold is not None
-        and ens_threshold is None
-        and obs_threshold is None
-    ):
-        # Convert the observed data and forecast data to binary data
-        obs_bin = (obs > threshold).astype(int)
-        fcst_ens_bin = (fcst_ens > threshold).astype(int)
-
-    # User supplied normal matrices with different thresholds for the forecast ensemble and the
-    # observed data
-    elif (
-        obs_bin is None
-        and fcst_ens_bin is None
-        and fcst_ens is not None
-        and obs is not None
-        and threshold is None
-        and ens_threshold is not None
-        and obs_threshold is not None
-    ):
-        # Convert the observed data and forecast data to binary data
-        obs_bin = (obs > obs_threshold).astype(int)
-        fcst_ens_bin = (fcst_ens > ens_threshold).astype(int)
-
-    else:
-        raise ValueError(
-            " You must either supply fcst_ens, obs, and threshold (or obs_threshold and"
-            " ens_threshold if there are different thresholds) or you must supply fcst_ens_bin and"
-            " obs_bin."
-        )
-
-    # Treat missing data and warn users of columns being removed
-    obs_bin, fcst_ens_bin = treat_data(obs_bin, fcst_ens_bin, remove_neg=False, remove_zero=False)
+    obs_bin, fcst_ens_bin = _binary_event_inputs(
+        fcst_ens, obs, threshold, ens_threshold, obs_threshold, fcst_ens_bin, obs_bin
+    )
 
     # Count number of ensemble members that predict the event
     i = np.sum(fcst_ens_bin, axis=1)
@@ -1164,55 +1117,9 @@ def auroc(
       https://CRAN.R-project.org/package=SpecsVerification
 
     """
-    # User supplied the binary matrices
-    if (
-        obs_bin is not None
-        and fcst_ens_bin is not None
-        and fcst_ens is None
-        and obs is None
-        and threshold is None
-        and ens_threshold is None
-        and obs_threshold is None
-    ):
-        pass
-
-    # User supplied normal matrices with a threshold value to apply to each of them
-    elif (
-        obs_bin is None
-        and fcst_ens_bin is None
-        and fcst_ens is not None
-        and obs is not None
-        and threshold is not None
-        and ens_threshold is None
-        and obs_threshold is None
-    ):
-        # Convert the observed data and forecast data to binary data
-        obs_bin = (obs > threshold).astype(int)
-        fcst_ens_bin = (fcst_ens > threshold).astype(int)
-
-    # User supplied normal matrices with different thresholds for the forecast ensemble and the
-    # observed data
-    elif (
-        obs_bin is None
-        and fcst_ens_bin is None
-        and fcst_ens is not None
-        and obs is not None
-        and threshold is None
-        and ens_threshold is not None
-        and obs_threshold is not None
-    ):
-        # Convert the observed data and forecast data to binary data
-        obs_bin = (obs > obs_threshold).astype(int)
-        fcst_ens_bin = (fcst_ens > ens_threshold).astype(int)
-
-    else:
-        raise ValueError(
-            " You must either supply fcst_ens, obs, and threshold (or obs_threshold and"
-            " ens_threshold if there are different thresholds) or you must supply fcst_ens_bin and"
-            " obs_bin."
-        )
-
-    obs_bin, fcst_ens_bin = treat_data(obs_bin, fcst_ens_bin, remove_neg=False, remove_zero=False)
+    obs_bin, fcst_ens_bin = _binary_event_inputs(
+        fcst_ens, obs, threshold, ens_threshold, obs_threshold, fcst_ens_bin, obs_bin
+    )
 
     if (
         np.all(fcst_ens_bin == 0)
@@ -1228,6 +1135,51 @@ def auroc(
     ens_forecast_means = np.mean(fcst_ens_bin, axis=1)
 
     return _numpy_auroc(ens_forecast_means, obs_bin)
+
+
+def _binary_event_inputs(
+    fcst_ens: FloatArray | None,
+    obs: FloatArray | None,
+    threshold: float | None,
+    ens_threshold: float | None,
+    obs_threshold: float | None,
+    fcst_ens_bin: FloatArray | None,
+    obs_bin: FloatArray | None,
+) -> tuple[FloatArray, FloatArray]:
+    """Validate the input combination and return cleaned binary (obs, fcst_ens) arrays.
+
+    Rows with NaN or Inf values are removed *before* thresholding. Comparisons such as
+    ``NaN > threshold`` evaluate to False, so thresholding first would silently turn missing
+    values into non-events (and ``inf`` into events).
+    """
+    if (
+        obs_bin is not None
+        and fcst_ens_bin is not None
+        and fcst_ens is None
+        and obs is None
+        and threshold is None
+        and ens_threshold is None
+        and obs_threshold is None
+    ):
+        return treat_data(obs_bin, fcst_ens_bin, remove_neg=False, remove_zero=False)
+
+    if obs_bin is None and fcst_ens_bin is None and fcst_ens is not None and obs is not None:
+        if threshold is not None and ens_threshold is None and obs_threshold is None:
+            obs_cut = ens_cut = threshold
+        elif threshold is None and ens_threshold is not None and obs_threshold is not None:
+            obs_cut, ens_cut = obs_threshold, ens_threshold
+        else:
+            obs_cut = ens_cut = None
+
+        if obs_cut is not None and ens_cut is not None:
+            obs, fcst_ens = treat_data(obs, fcst_ens, remove_neg=False, remove_zero=False)
+            return (obs > obs_cut).astype(int), (fcst_ens > ens_cut).astype(int)
+
+    raise ValueError(
+        " You must either supply fcst_ens, obs, and threshold (or obs_threshold and"
+        " ens_threshold if there are different thresholds) or you must supply fcst_ens_bin and"
+        " obs_bin."
+    )
 
 
 def _numpy_auroc(fcst: FloatArray, obs: FloatArray) -> FloatArray:

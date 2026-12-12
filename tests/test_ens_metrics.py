@@ -288,6 +288,47 @@ def test_auroc_tied_forecasts() -> None:
     np.testing.assert_allclose(em.auroc(fcst_ens_bin=fcst_ens_bin, obs_bin=obs_bin), expected)
 
 
+def _threshold_test_data() -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.bool_]]:
+    """Synthetic data with gaps concentrated in the high-forecast cases (GitHub issue #67)."""
+    rng = np.random.default_rng(67)
+    truth = rng.gamma(2, 5, 400)
+    fcst_ens = truth[:, None] + rng.normal(0, 3, (400, 11))
+    obs = truth + rng.normal(0, 1, 400)
+    gap_rows = np.argsort(fcst_ens.mean(axis=1))[-40:]
+    keep = np.ones(obs.size, dtype=bool)
+    keep[gap_rows] = False
+    return obs, fcst_ens, keep
+
+
+@pytest.mark.parametrize("bad_value", [np.nan, np.inf, -np.inf])
+@pytest.mark.parametrize("in_obs", [True, False], ids=["obs", "fcst_ens"])
+@pytest.mark.parametrize(
+    "thresholds",
+    [{"threshold": 10.0}, {"obs_threshold": 10.0, "ens_threshold": 12.0}],
+    ids=["threshold", "separate_thresholds"],
+)
+@pytest.mark.parametrize("metric", [em.ens_brier, em.auroc], ids=["ens_brier", "auroc"])
+def test_threshold_metrics_drop_non_finite_rows_before_thresholding(
+    metric: Callable[..., NDArray[np.float64]],
+    thresholds: dict[str, float],
+    *,
+    in_obs: bool,
+    bad_value: float,
+) -> None:
+    obs, fcst_ens, keep = _threshold_test_data()
+    expected = metric(obs=obs[keep], fcst_ens=fcst_ens[keep], **thresholds)
+
+    if in_obs:
+        obs[~keep] = bad_value
+    else:
+        fcst_ens[~keep, 3] = bad_value
+
+    with pytest.warns(UserWarning, match="have been removed"):
+        result = metric(obs=obs, fcst_ens=fcst_ens, **thresholds)
+
+    np.testing.assert_allclose(result, expected)
+
+
 def test_skill_score() -> None:
     expected_skill_score = 0.5714285714285713
     expected_std = 0.04713063421956128
