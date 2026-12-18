@@ -1444,7 +1444,7 @@ def treat_data(
         all_treatment_array = np.logical_and(all_treatment_array, all_inf_indices)
 
         warnings.warn(
-            f"Row(s) {np.where(~all_inf_indices)[0]} contained Inf or -Inf values and the"
+            f"Row(s) {np.where(~all_inf_indices)[0]} contained Inf or -Inf values and the "
             "row(s) have been removed (zero indexed).",
             stacklevel=2,
         )
@@ -1457,7 +1457,7 @@ def treat_data(
         all_treatment_array = np.logical_and(all_treatment_array, all_zero_indices)
 
         warnings.warn(
-            f"Row(s) {np.where(~all_zero_indices)[0]} contained zero values and the row(s)"
+            f"Row(s) {np.where(~all_zero_indices)[0]} contained zero values and the row(s) "
             "have been removed (zero indexed).",
             stacklevel=2,
         )
