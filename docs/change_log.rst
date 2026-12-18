@@ -4,6 +4,17 @@ Release Notes
 This is the list of changes to Hydrostats between each release. For full details, see the commit logs at
 https://github.com/BYU-Hydroinformatics/Hydrostats.
 
+2.0.1
+^^^^^
+
+Bug Fixes:
+
+- ``ens_brier`` and ``auroc`` now remove NaN and Inf rows before thresholding, so ``treat_data``
+  sees the bad values and warns about them instead of silently treating them as events or
+  non-events (#67).
+- ``crps_hersbach`` now counts the adjacent intervals when the observation equals an ensemble
+  member, which previously could return a CRPS of 0 (#66).
+
 2.0.0
 ^^^^^
 

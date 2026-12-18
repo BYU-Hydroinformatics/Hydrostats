@@ -1,6 +1,6 @@
 [project]
 name = "hydrostats"
-version = "2.0.0"
+version = "2.0.1"
 description = "Tools for use in comparison studies, specifically for use in the field of hydrology"
 readme = "README.md"
 authors = [
