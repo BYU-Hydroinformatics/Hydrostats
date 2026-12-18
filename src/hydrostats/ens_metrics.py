@@ -668,8 +668,8 @@ def crps_hersbach(
 
         # Deal with 0 < i < m [So, will loop 50 times for m = 51]
         for j in range(m - 1):
-            # Rule 1
-            if xa > x[j + 1]:
+            # Rule 1 (inclusive so an obs tied with a member keeps the interval)
+            if xa >= x[j + 1]:
                 a[j] = x[j + 1] - x[j]
                 b[j] = 0
 
@@ -678,8 +678,8 @@ def crps_hersbach(
                 a[j] = xa - x[j]
                 b[j] = x[j + 1] - xa
 
-            # Rule 3
-            if xa < x[j]:
+            # Rule 3 (inclusive so an obs tied with a member keeps the interval)
+            if xa <= x[j]:
                 a[j] = 0
                 b[j] = x[j + 1] - x[j]
 
